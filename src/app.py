@@ -1,11 +1,9 @@
-"""Dash app: layout and callbacks."""
-
 from __future__ import annotations
 from dash import Dash, dcc, html, Input, Output
 from paths import resource_path
 from data import df, apply_filter
 from components import kpi_card, filter_panel, age_marks, AGE_MIN, AGE_MAX
-from charts import income_job_bars, hours_income_heatmap
+from charts import income_job_bars, hours_income_heatmap, work_hours_chart, importance_chart, metrics
 
 TITLE = "Student Dropout Risk"
 
@@ -56,14 +54,45 @@ def build_layout() -> html.Div:
                         ],
                         className="chart-card",
                     ),
-                    # TODO chart
                     html.Div(
-                        "",
+                        [
+                            html.Div(
+                                [
+                                    html.Div(
+                                        [
+                                            html.H3("Risk of one more extra weekly work hour"),
+                                            html.P("Metric vs. weekly work hours, by first-generation status"),
+                                        ]
+                                    ),
+                                    dcc.Dropdown(
+                                        list(metrics),
+                                        "Dropout rate",
+                                        id="c-metric",
+                                        clearable=False,
+                                    ),
+                                ],
+                                className="chart-head",
+                            ),
+                            dcc.Graph(
+                                id="chart-c",
+                                className="chart-graph",
+                                style={"height": "100%"},
+                                config={"displayModeBar": False, "responsive": True},
+                            ),
+                        ],
                         className="chart-card",
                     ),
-                    # TODO chart
                     html.Div(
-                        "",
+                        [
+                            html.H3("Work hours, attendance and GPA importance for dropout"),
+                            html.P("Model-based feature importance (red: raises risk, teal: lowers risk)"),
+                            dcc.Graph(
+                                id="chart-d",
+                                className="chart-graph",
+                                style={"height": "100%"},
+                                config={"displayModeBar": False, "responsive": True},
+                            ),
+                        ],
                         className="chart-card",
                     ),
                 ],
@@ -77,7 +106,6 @@ def build_layout() -> html.Div:
 def register_callbacks(app: Dash) -> None:
     @app.callback(Output("f-age", "marks"), Input("f-age", "drag_value"))
     def update_age_marks(drag_value):
-        # drag_value updates while dragging, so the labels follow the handles live
         return age_marks(drag_value or [AGE_MIN, AGE_MAX])
 
     @app.callback(
@@ -89,6 +117,8 @@ def register_callbacks(app: Dash) -> None:
         Output("kpi-stress", "children"),
         Output("chart-a", "figure"),
         Output("chart-b", "figure"),
+        Output("chart-c", "figure"),
+        Output("chart-d", "figure"),
         Input("f-age", "value"),
         Input("f-gender", "value"),
         Input("f-first-gen", "value"),
@@ -96,6 +126,7 @@ def register_callbacks(app: Dash) -> None:
         Input("f-course-type", "value"),
         Input("f-study-mode", "value"),
         Input("f-semester", "value"),
+        Input("c-metric", "value")
     )
     def update(
         age_range,
@@ -105,6 +136,7 @@ def register_callbacks(app: Dash) -> None:
         course_type,
         study_mode,
         semester,
+        metric
     ):
         d = apply_filter(
             age_range,
@@ -129,6 +161,8 @@ def register_callbacks(app: Dash) -> None:
             kpi_mean("stress_level", "{:.1f}"),
             income_job_bars(d),
             hours_income_heatmap(d),
+            work_hours_chart(d, metric),
+            importance_chart(d),
         )
 
 

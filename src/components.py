@@ -5,7 +5,6 @@ AGE_MIN, AGE_MAX = int(df["age"].min()), int(df["age"].max())
 
 
 def age_marks(selected):
-    """Only the selected ages get a visible label"""
     lo, hi = selected
     return {
         age: (str(age) if age in (lo, hi) else "")
@@ -35,7 +34,7 @@ def filter_panel():
                         1,
                         value=[AGE_MIN, AGE_MAX],
                         marks=age_marks([AGE_MIN, AGE_MAX]),
-                        allow_direct_input=False,  # hide the number boxes on both sides
+                        allow_direct_input=False,  
                         id="f-age",
                     ),
                 ],

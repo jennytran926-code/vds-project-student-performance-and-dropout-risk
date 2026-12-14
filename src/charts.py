@@ -1,16 +1,14 @@
 from __future__ import annotations
-
 import math
-
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
-
-from data import df
+from data import df, work_labels
+from data import feature_importance
 
 INCOME_ORDER = ["Low", "Middle", "High"]
 
-# One hover style for all charts
 HOVERLABEL = dict(
     bgcolor="white", bordercolor="#C9CED6", font=dict(color="#222", size=13)
 )
@@ -35,7 +33,6 @@ def empty_figure(message: str) -> go.Figure:
 
 
 def income_job_bars(d: pd.DataFrame) -> go.Figure:
-    """Visualization for dropout rate by family income, split by part-time job"""
     if d.empty:
         return empty_figure("No students match the current filters")
 
@@ -60,13 +57,13 @@ def income_job_bars(d: pd.DataFrame) -> go.Figure:
             marker_color=color,
             text=[
                 f"{r:.0%}" for r in s["rate"]
-            ],  # ":.0%" multiplies the rate (0-1) by 100, rounds to 0 decimals, adds "%"
+            ],  
             textposition="outside",
             customdata=s["n"],
             hovertemplate=(
                 f"<b>%{{x}} income | {label}</b><br>"
                 "Dropout rate: %{y:.1f}%<br>"
-                "Students: %{customdata:,}<extra></extra>"  # the empty <extra></extra> hides Plotly's side box with the trace name
+                "Students: %{customdata:,}<extra></extra>" 
             ),
         )
 
@@ -100,7 +97,6 @@ HOURS_LABELS = ["0", "1-10", "11-20", "21-30", f"31-{MAX_WORK_HOURS}"]
 
 
 def hours_income_rates(d: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Dropout rate (%) and student count per (work hours bin, income) cell."""
     hours = pd.cut(d["weekly_work_hours"], HOURS_BINS, labels=HOURS_LABELS)
     stats = d.groupby([hours, d["family_income_level"]], observed=False)["dropout"].agg(
         rate="mean", n="size"
@@ -113,7 +109,6 @@ def hours_income_rates(d: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def full_data_range(step: int = 5) -> tuple[int, int]:
-    """Droupout rate (%) range from the unfiltered data, rounded outward to `step` %. This is needed for the coloring of the heatmap. Computed once from the full dataset, so a color means the same rate under every filter, otherwise it would change with the filters."""
     rate, _ = hours_income_rates(df)
     lo = math.floor(rate.min().min() / step) * step
     hi = math.ceil(rate.max().max() / step) * step
@@ -124,7 +119,6 @@ HEATMAP_RANGE = full_data_range()
 
 
 def hours_income_heatmap(d: pd.DataFrame) -> go.Figure:
-    """Visualization for dropout rate by weekly work hours and family income"""
     if d.empty:
         return empty_figure("No students match the current filters")
 
@@ -164,4 +158,64 @@ def hours_income_heatmap(d: pd.DataFrame) -> go.Figure:
         xaxis=dict(title="Family income"),
         yaxis=dict(title="Work hours / week"),
     )
+    return fig
+
+metrics = {"Dropout rate":   ("dropout", True), 
+           "Avg. stress":    ("stress_level", False),
+           "Avg. sleep (h)": ("sleep_hours", False),
+           }
+
+groups = [(1, "First generation",     "#0f7b8a", "rgba(15,123,138,0.15)"),
+          (0, "Not first generation", "#8d98b0", "rgba(141,152,176,0.15)"),
+          ]
+
+def work_hours_chart(d, metric_label="Dropout rate"):
+    col, is_rate = metrics[metric_label]
+    scale = 100 if is_rate else 1            
+    fig = go.Figure()
+
+    for flag, name, line_col, band_col in groups:
+        sub = d[d["first_generation"] == flag]
+        g = (sub.groupby("work_bin", observed=False)[col]
+                .agg(["mean", "std", "count"])
+                .reindex(work_labels))
+        if is_rate:
+            se = np.sqrt(g["mean"] * (1 - g["mean"]) / g["count"])
+        else:
+            se = g["std"] / np.sqrt(g["count"])
+
+        y  = g["mean"] * scale
+        lo = (g["mean"] - 1.96 * se) * scale
+        hi = (g["mean"] + 1.96 * se) * scale
+
+        fig.add_trace(go.Scatter(x=work_labels, y=hi, mode = "lines", line=dict(width=0),
+                                 showlegend=False, hoverinfo="skip"))
+        fig.add_trace(go.Scatter(x=work_labels, y=lo, mode = "lines", line=dict(width=0),
+                                 fill="tonexty", fillcolor=band_col,
+                                 showlegend=False, hoverinfo="skip"))
+
+        fig.add_trace(go.Scatter(x=work_labels, y=y, name=name,
+                                 mode="lines+markers", line=dict(color=line_col)))
+
+    fig.update_layout(margin=dict(l=40, r=10, t=10, b=40),
+                      xaxis_title="Work hours / week",
+                      yaxis_title=metric_label + (" (%)" if is_rate else ""),
+                      plot_bgcolor="white")
+    return fig
+
+
+def importance_chart(d):
+    fig = go.Figure()
+    s = feature_importance(d)
+    if s is None:
+        fig.add_annotation(text="Not enough data for this selection", showarrow=False)
+        return fig
+
+    s = s.reindex(s.abs().sort_values(ascending=False).index)      
+    colors = ["#d1495b" if v > 0 else "#0f7b8a" for v in s]       
+    fig.add_trace(go.Bar(x=s.values, y=s.index, orientation="h", marker_color=colors))
+    fig.update_yaxes(autorange="reversed")                         
+    fig.update_layout(margin=dict(l=10, r=10, t=10, b=40),
+                      xaxis_title="Standardized effect on dropout risk",
+                      plot_bgcolor="white")
     return fig

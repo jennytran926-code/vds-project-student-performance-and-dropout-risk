@@ -1,7 +1,4 @@
-"""Run the dashboard in a native desktop window (used for the .exe build)."""
-
 from __future__ import annotations
-
 import socket
 import threading
 import time
@@ -28,7 +25,7 @@ def _wait_for_server(port: int, timeout: float = 15.0) -> None:
 
 
 def main() -> None:
-    import webview  # imported lazily so the browser mode works without pywebview
+    import webview  
 
     app = create_app()
     port = _free_port()
@@ -39,7 +36,7 @@ def main() -> None:
     _wait_for_server(port)
 
     webview.create_window(TITLE, f"http://{HOST}:{port}", width=1440, height=920, min_size=(1000, 700))
-    webview.start()  # blocks until the window is closed; the daemon server thread dies with it
+    webview.start()  
 
 
 if __name__ == "__main__":
