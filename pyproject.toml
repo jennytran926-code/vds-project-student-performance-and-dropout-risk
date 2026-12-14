@@ -10,6 +10,7 @@ dependencies = [
     "numpy>=1.26",
     "plotly>=6.0",
     "pywebview>=5.0",
+    "scikit-learn>=1.5",
 ]
 
 [dependency-groups]

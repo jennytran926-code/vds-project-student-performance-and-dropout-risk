@@ -83,7 +83,8 @@ body {
 .chart-head {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
+    margin-bottom: 2px;
     gap: 12px;
 }
 .chart-head > div:last-child:not(:first-child) { min-width: 180px;}

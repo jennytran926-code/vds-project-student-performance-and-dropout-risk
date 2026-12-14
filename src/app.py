@@ -8,6 +8,11 @@ from charts import income_job_bars, hours_income_heatmap, work_hours_chart, impo
 TITLE = "Student Dropout Risk"
 
 
+def work_hours_title(metric: str) -> str:
+    name = metric.split(" (")[0]
+    return f"{name} by weekly work hours, split by first-generation status"
+
+
 def build_layout() -> html.Div:
     return html.Div(
         [
@@ -58,12 +63,7 @@ def build_layout() -> html.Div:
                         [
                             html.Div(
                                 [
-                                    html.Div(
-                                        [
-                                            html.H3("Risk of one more extra weekly work hour"),
-                                            html.P("Metric vs. weekly work hours, by first-generation status"),
-                                        ]
-                                    ),
+                                    html.H3(work_hours_title("Dropout rate"), id="c-title"),
                                     dcc.Dropdown(
                                         list(metrics),
                                         "Dropout rate",
@@ -84,8 +84,7 @@ def build_layout() -> html.Div:
                     ),
                     html.Div(
                         [
-                            html.H3("Work hours, attendance and GPA importance for dropout"),
-                            html.P("Model-based feature importance (red: raises risk, teal: lowers risk)"),
+                            html.H3("Effect on dropout risk by feature"),
                             dcc.Graph(
                                 id="chart-d",
                                 className="chart-graph",
@@ -107,6 +106,10 @@ def register_callbacks(app: Dash) -> None:
     @app.callback(Output("f-age", "marks"), Input("f-age", "drag_value"))
     def update_age_marks(drag_value):
         return age_marks(drag_value or [AGE_MIN, AGE_MAX])
+
+    @app.callback(Output("c-title", "children"), Input("c-metric", "value"))
+    def update_work_hours_title(metric):
+        return work_hours_title(metric)
 
     @app.callback(
         Output("kpi-students", "children"),

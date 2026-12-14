@@ -34,7 +34,7 @@ def filter_panel():
                         1,
                         value=[AGE_MIN, AGE_MAX],
                         marks=age_marks([AGE_MIN, AGE_MAX]),
-                        allow_direct_input=False,  
+                        allow_direct_input=False,
                         id="f-age",
                     ),
                 ],
